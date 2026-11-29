@@ -49,11 +49,11 @@ normalize_comma_or_space_separated() {
 # Adapted from https://github.com/taiki-e/setup-cross-toolchain-action
 install_qemu() {
   printf '::group::Instal QEMU\n'
-  local qemu_version=11.1.3-patched.0
+  local qemu_version=11.1.4-patched.0
   local qemu_hash
   case "${host_arch}" in
-    aarch64) qemu_hash='0821f7f4bbd734915ab6da3f4650c1ce885174ed666b85d097745c3b1297b5b3' ;;
-    x86_64) qemu_hash='e00ffbdf774fb85ef275377ccdd661a638de5fa4e5b872ee6f1afb0a2cad7d02' ;;
+    aarch64) qemu_hash='ec65e7dee20385f3a466134726bc7a411fbc80cc15976f62e10bcfb09eaa9dce' ;;
+    x86_64) qemu_hash='b01d4ea91255e399ef30ab6410645cf25a06d3055f9786541c16702469109e26' ;;
   esac
   retry curl --proto '=https' --tlsv1.2 -fsSL --retry 10 -o "${tmp}/qemu-user.tar.zst" "https://github.com/taiki-e/qemu/releases/download/v${qemu_version}/qemu-user-${host_arch}-linux.tar.zst"
   sha256sum -c - >/dev/null <<<"${qemu_hash:?} *${tmp}/qemu-user.tar.zst"

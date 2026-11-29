@@ -1,0 +1,34 @@
+{
+  "name": "Actions protection for release workflow",
+  "target": "actions",
+  "enforcement": "active",
+  "conditions": {
+    "workflow_path": {
+      "exclude": [],
+      "include": [
+        ".github/workflows/publish*.yml",
+        ".github/workflows/release*.yml"
+      ]
+    }
+  },
+  "rules": [
+    {
+      "type": "restrict_actions_actors",
+      "parameters": {
+        "allowed_actors": [
+          {
+            "id": 5,
+            "type": "RepositoryRole"
+          }
+        ]
+      }
+    },
+    {
+      "type": "restrict_action_events",
+      "parameters": {
+        "allowed_events": ["workflow_dispatch"]
+      }
+    }
+  ],
+  "bypass_actors": []
+}

@@ -96,6 +96,7 @@ debuginfo
 docsrs
 doctests
 elems
+hexdigit
 idents
 ilog
 impls

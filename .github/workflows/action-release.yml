@@ -432,12 +432,29 @@ jobs:
           COMMIT_PREFIX: ${{ inputs.commit-prefix }}
           PREPARE_REV: ${{ needs.prepare.outputs.rev }}
           POST_COMMIT_SCRIPT: ${{ inputs.post-commit-script }}
+      - name: Check release branch before staging refs
+        if: steps.commit.outputs.stage-refs != ''
+        run: |
+          remote=$(git -c core.fsmonitor=false ls-remote --exit-code --refs origin "refs/heads/${BRANCH}")
+          if [[ "${remote%%$'\t'*}" != "${PREPARE_REV}" ]]; then
+            printf '::error::Release branch %s has moved since prepare\n' "${BRANCH}"
+            exit 1
+          fi
+        env:
+          BRANCH: ${{ inputs.branch }}
+          PREPARE_REV: ${{ needs.prepare.outputs.rev }}
       - uses: actions/create-github-app-token@64ab729a6294000f5aa4a4bc0b73d1f32bc45510 # v3.3.0
         id: push-token
         with:
           client-id: ${{ secrets.PUSH_TOKEN_APP_CLIENT_ID }}
           private-key: ${{ secrets.PUSH_TOKEN_APP_PRIVATE_KEY }}
           permission-contents: write
+      - name: Push staging refs
+        if: steps.commit.outputs.stage-refs != ''
+        uses: $/push
+        with:
+          ref: ${{ steps.commit.outputs.stage-refs }}
+          token: ${{ steps.push-token.outputs.token }}
       - uses: $/push
         with:
           ref: HEAD,${{ steps.commit.outputs.refs }}${{ steps.commit.outputs.additional-refs }}

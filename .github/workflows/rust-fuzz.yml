@@ -142,8 +142,27 @@ jobs:
           else
             printf 'FUZZ_MAX_TOTAL_TIME=%s\n' "${FUZZ_MAX_TOTAL_TIME_NORMAL}" >>"${GITHUB_ENV}"
           fi
+      - name: Resolve afl version
+        id: version
+        working-directory: fuzz
+        env:
+          FUZZER: afl
+        run: &resolve-fuzzer-version |
+          version=$(
+            cargo tree --features "${FUZZER}" --target x86_64-unknown-linux-gnu --edges normal --depth 1 --no-dedupe --prefix depth \
+              | grep -F "1${FUZZER}" \
+              | cut -dv -f 2- \
+              | sort -u
+          )
+          if [[ -z "${version}" || "${version}" == *$'\n'* ]]; then
+            printf 'expected one direct %s version in fuzz/Cargo.toml, found: %s\n' "${FUZZER}" "${version:-none}" >&2
+            exit 1
+          fi
+          printf 'version=%s\n' "${version}" >>"${GITHUB_OUTPUT}"
       # We cannot use cache for cargo-afl because afl.rs requires the cargo-afl binary and afl library to be built with the same compiler version.
-      - run: cargo install cargo-afl --debug --locked
+      - run: cargo install cargo-afl --version "=${AFL_VERSION}" --debug --locked
+        env:
+          AFL_VERSION: ${{ steps.version.outputs.version }}
       - name: Build
         run: cargo afl build --release --features afl
         working-directory: fuzz
@@ -229,9 +248,15 @@ jobs:
       - run: |
           sudo apt-get -o Acquire::Retries=10 -qq update
           sudo apt-get -o Acquire::Retries=10 -o Dpkg::Use-Pty=0 install -y --no-install-recommends binutils-dev libunwind8-dev
+      - name: Resolve honggfuzz version
+        id: version
+        working-directory: fuzz
+        env:
+          FUZZER: honggfuzz
+        run: *resolve-fuzzer-version
       - uses: taiki-e/cache-cargo-install-action@9ee83daaa7b96a6fab930949ecf1122bba04a389 # v3.0.8
         with:
-          tool: honggfuzz
+          tool: honggfuzz@${{ steps.version.outputs.version }}
           no-default-features: true
       - name: Cache output
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0

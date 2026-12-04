@@ -11,6 +11,7 @@ cmin
 consolefonts
 cpan
 CPUFREQ
+dedupe
 DYLD
 espup
 GCONV

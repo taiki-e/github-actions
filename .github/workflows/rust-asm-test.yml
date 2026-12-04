@@ -1,0 +1,74 @@
+# Run asmtest-based tests.
+#
+# There is no stability guarantee for this workflow, since it's supposed to only be
+# used in infra managed by us.
+#
+# Note: We also call this workflow from rust-test.yml.
+#
+# Usage:
+#
+# ```yaml
+#   asm-test:
+#     uses: taiki-e/github-actions/.github/workflows/rust-asm-test.yml@main
+# ```
+#
+# See "on.workflow_call.inputs" below for input options.
+
+permissions: {}
+
+on:
+  workflow_call:
+    inputs:
+      rust:
+        required: false
+        type: string
+        default: nightly
+      esp:
+        required: false
+        type: string
+
+env:
+  CARGO_INCREMENTAL: 0
+  CARGO_NET_GIT_FETCH_WITH_CLI: true
+  CARGO_NET_RETRY: 10
+  CARGO_TERM_COLOR: always
+  RUST_BACKTRACE: 1
+  RUST_TEST_THREADS: 1
+  RUSTFLAGS: -D warnings
+  RUSTDOCFLAGS: -D warnings
+  RUSTUP_MAX_RETRIES: 10
+
+defaults:
+  run:
+    shell: bash --noprofile --norc -CeEuo pipefail {0}
+
+jobs:
+  asm-test:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    steps:
+      - uses: taiki-e/checkout-action@7d1e50e93dc4fb3bba58f85018fadf77898aee8b # v1.4.2
+      - uses: $/set-deny-warnings
+      - uses: taiki-e/install-action@75a7c0f87bd666af3cdb75c5b9e9d03ab6044e6f # v2.90.6
+        with:
+          tool: rust@${{ inputs.rust }}+rust-src${{ inputs.esp != '' && ',espup' || '' }}
+          fallback: none
+      - run: |
+          retry() {
+            for i in {1..10}; do
+              if "$@"; then
+                return 0
+              else
+                sleep "${i}"
+              fi
+            done
+            "$@"
+          }
+          retry espup install --targets "${ESP_TARGETS}"
+        env:
+          ESP_TARGETS: ${{ inputs.esp }}
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        if: inputs.esp != ''
+      - run: cargo test --manifest-path tests/asm-test/Cargo.toml
+      - run: cargo +esp test --manifest-path tests/asm-test/Cargo.toml
+        if: inputs.esp != ''

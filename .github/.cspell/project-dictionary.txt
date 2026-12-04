@@ -1,6 +1,7 @@
 actionarchivecache
 acvf
 ASKPASS
+asmtest
 binfmt
 BUILDKIT
 buildx
@@ -11,6 +12,7 @@ consolefonts
 cpan
 CPUFREQ
 DYLD
+espup
 GCONV
 GETCONF
 ghcup

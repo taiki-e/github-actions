@@ -1,0 +1,124 @@
+# Rust tests for Rust code with sanitizers.
+#
+# There is no stability guarantee for this workflow, since it's supposed to only be
+# used in infra managed by us.
+#
+# Note: We also call this workflow from rust-test.yml.
+#
+# Usage:
+#
+# ```yaml
+#   san:
+#     uses: taiki-e/github-actions/.github/workflows/rust-sanitizer.yml@main
+# ```
+#
+# See "on.workflow_call.inputs" below for input options.
+
+permissions: {}
+
+on:
+  workflow_call:
+    inputs:
+      rust:
+        required: false
+        type: string
+        default: nightly
+      address:
+        required: false
+        type: boolean
+        default: true
+      memory:
+        required: false
+        type: boolean
+        default: true
+      thread:
+        required: false
+        type: boolean
+        default: true
+      features:
+        required: false
+        type: string
+        default: --all-features
+      args:
+        required: false
+        type: string
+      flags:
+        required: false
+        type: string
+      fat-lto:
+        required: false
+        type: boolean
+        default: true
+
+env:
+  CARGO_INCREMENTAL: 0
+  CARGO_NET_GIT_FETCH_WITH_CLI: true
+  CARGO_NET_RETRY: 10
+  CARGO_TERM_COLOR: always
+  RUST_BACKTRACE: 1
+  RUST_TEST_THREADS: 1
+  RUSTFLAGS: -D warnings
+  RUSTDOCFLAGS: -D warnings
+  RUSTUP_MAX_RETRIES: 10
+
+defaults:
+  run:
+    shell: bash --noprofile --norc -CeEuo pipefail {0}
+
+jobs:
+  san:
+    if: inputs.address || inputs.memory || inputs.thread
+    strategy:
+      fail-fast: false
+      matrix:
+        sanitizer: [address, memory, thread]
+        exclude:
+          - sanitizer: ${{ !inputs.address && 'address' || '' }}
+          - sanitizer: ${{ !inputs.memory && 'memory' || '' }}
+          - sanitizer: ${{ !inputs.thread && 'thread' || '' }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    steps:
+      - uses: taiki-e/checkout-action@7d1e50e93dc4fb3bba58f85018fadf77898aee8b # v1.4.2
+      - uses: $/set-deny-warnings
+      - run: |
+          printf 'TARGET=x86_64-unknown-linux-gnuasan\n' >>"${GITHUB_ENV}"
+          printf 'ASAN_OPTIONS=detect_stack_use_after_return=1\n' >>"${GITHUB_ENV}"
+        if: matrix.sanitizer == 'address'
+      - run: |
+          {
+            printf 'TARGET=x86_64-unknown-linux-gnumsan\n'
+            printf 'BUILD_STD=-Z''build-std\n'
+            printf 'MSAN_OPTIONS=verbosity=2\n'
+            printf 'RUSTFLAGS=%s\n' "${RUSTFLAGS} -Z sanitizer-memory-track-origins"
+            printf 'RUSTDOCFLAGS=%s\n' "${RUSTDOCFLAGS} -Z sanitizer-memory-track-origins"
+          } >>"${GITHUB_ENV}"
+        if: matrix.sanitizer == 'memory'
+      - run: |
+          printf 'TARGET=x86_64-unknown-linux-gnutsan\n' >>"${GITHUB_ENV}"
+          printf 'TSAN_OPTIONS=enable_adaptive_delay=1\n' >>"${GITHUB_ENV}"
+        if: matrix.sanitizer == 'thread'
+      - uses: taiki-e/install-action@75a7c0f87bd666af3cdb75c5b9e9d03ab6044e6f # v2.90.6
+        with:
+          tool: rust@${{ inputs.rust }}+${{ env.TARGET }}${{ matrix.sanitizer == 'memory' && '+rust-src' || '' }}
+          fallback: none
+      - run: |
+          printf 'RUSTFLAGS=%s\n' "${RUSTFLAGS} ${INPUT_FLAGS}" >>"${GITHUB_ENV}"
+          printf 'RUSTDOCFLAGS=%s\n' "${RUSTDOCFLAGS} ${INPUT_FLAGS}" >>"${GITHUB_ENV}"
+        env:
+          INPUT_FLAGS: ${{ inputs.flags }}
+      - run: cargo test --workspace ${FEATURES} --target "${TARGET}" ${BUILD_STD:-} ${ARGS}
+        env:
+          ARGS: ${{ inputs.args }}
+          FEATURES: ${{ inputs.features }}
+      - run: cargo test --workspace ${FEATURES} --release --target "${TARGET}" ${BUILD_STD:-} ${ARGS}
+        env:
+          ARGS: ${{ inputs.args }}
+          FEATURES: ${{ inputs.features }}
+      - run: cargo test --workspace ${FEATURES} --release --target "${TARGET}" ${BUILD_STD:-} ${ARGS}
+        env:
+          ARGS: ${{ inputs.args }}
+          FEATURES: ${{ inputs.features }}
+          CARGO_PROFILE_RELEASE_CODEGEN_UNITS: 1
+          CARGO_PROFILE_RELEASE_LTO: fat
+        if: inputs.fat-lto

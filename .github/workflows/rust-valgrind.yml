@@ -1,0 +1,90 @@
+# Run tests for Rust code with Valgrind.
+#
+# There is no stability guarantee for this workflow, since it's supposed to only be
+# used in infra managed by us.
+#
+# Note: We also call this workflow from rust-test.yml.
+#
+# Usage:
+#
+# ```yaml
+#   valgrind:
+#     uses: taiki-e/github-actions/.github/workflows/rust-valgrind.yml@main
+# ```
+#
+# See "on.workflow_call.inputs" below for input options.
+
+permissions: {}
+
+on:
+  workflow_call:
+    inputs:
+      rust:
+        required: false
+        type: string
+        default: nightly
+      features:
+        required: false
+        type: string
+        default: --all-features
+      args:
+        required: false
+        type: string
+      flags:
+        required: false
+        type: string
+      fat-lto:
+        required: false
+        type: boolean
+        default: true
+
+env:
+  CARGO_INCREMENTAL: 0
+  CARGO_NET_GIT_FETCH_WITH_CLI: true
+  CARGO_NET_RETRY: 10
+  CARGO_TERM_COLOR: always
+  RUST_BACKTRACE: 1
+  RUST_TEST_THREADS: 1
+  RUSTFLAGS: -D warnings
+  RUSTDOCFLAGS: -D warnings
+  RUSTUP_MAX_RETRIES: 10
+
+defaults:
+  run:
+    shell: bash --noprofile --norc -CeEuo pipefail {0}
+
+jobs:
+  valgrind:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    steps:
+      - uses: taiki-e/checkout-action@7d1e50e93dc4fb3bba58f85018fadf77898aee8b # v1.4.2
+      - uses: $/set-deny-warnings
+      - uses: taiki-e/install-action@75a7c0f87bd666af3cdb75c5b9e9d03ab6044e6f # v2.90.6
+        with:
+          tool: rust@${{ inputs.rust }}
+          fallback: none
+      - uses: taiki-e/setup-cross-toolchain-action@0375eb1d01bea430aa3202965839a7092960a23b # v1.43.1
+        with:
+          target: host-tuple
+          runner: valgrind
+      - run: |
+          printf 'RUSTFLAGS=%s\n' "${RUSTFLAGS} ${INPUT_FLAGS}" >>"${GITHUB_ENV}"
+          printf 'RUSTDOCFLAGS=%s\n' "${RUSTDOCFLAGS} ${INPUT_FLAGS}" >>"${GITHUB_ENV}"
+        env:
+          INPUT_FLAGS: ${{ inputs.flags }}
+      - run: cargo test -v --workspace ${FEATURES} ${ARGS}
+        env:
+          ARGS: ${{ inputs.args }}
+          FEATURES: ${{ inputs.features }}
+      - run: cargo test -v --workspace ${FEATURES} --release ${ARGS}
+        env:
+          ARGS: ${{ inputs.args }}
+          FEATURES: ${{ inputs.features }}
+      - run: cargo test -v --workspace ${FEATURES} --release ${ARGS}
+        env:
+          ARGS: ${{ inputs.args }}
+          FEATURES: ${{ inputs.features }}
+          CARGO_PROFILE_RELEASE_CODEGEN_UNITS: 1
+          CARGO_PROFILE_RELEASE_LTO: fat
+        if: inputs.fat-lto

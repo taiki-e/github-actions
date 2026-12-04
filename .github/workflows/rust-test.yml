@@ -100,6 +100,18 @@ on:
       direct-minimal-versions-args:
         required: false
         type: string
+      # asm-test-specific
+      asm-test:
+        required: false
+        type: boolean
+        default: true
+      asm-test-rust:
+        required: false
+        type: string
+        default: nightly
+      asm-test-esp:
+        required: false
+        type: string
       # fuzzing-specific
       fuzz:
         required: false
@@ -149,6 +161,58 @@ on:
         default: true
       # release-dry-run-specific
       release-dry-run:
+        required: false
+        type: boolean
+        default: true
+      # sanitizer-specific
+      sanitizer:
+        required: false
+        type: boolean
+        default: false
+      sanitizer-rust:
+        required: false
+        type: string
+        default: nightly
+      sanitizer-address:
+        required: false
+        type: boolean
+        default: true
+      sanitizer-memory:
+        required: false
+        type: boolean
+        default: true
+      sanitizer-thread:
+        required: false
+        type: boolean
+        default: true
+      sanitizer-features:
+        required: false
+        type: string
+        default: --all-features
+      sanitizer-args:
+        required: false
+        type: string
+      sanitizer-fat-lto:
+        required: false
+        type: boolean
+        default: true
+      # valgrind-specific
+      valgrind:
+        required: false
+        type: boolean
+        default: false
+      valgrind-rust:
+        required: false
+        type: string
+        default: nightly
+      valgrind-features:
+        required: false
+        type: string
+        default: --all-features
+      valgrind-args:
+        required: false
+        type: string
+      valgrind-fat-lto:
         required: false
         type: boolean
         default: true
@@ -262,6 +326,12 @@ jobs:
             additional_no_std_crates=$(normalize_comma_or_space_separated "${ADDITIONAL_NO_STD_CRATES}")
           fi
           printf 'additional-no-std-crates=%s\n' "${additional_no_std_crates}" >>"${GITHUB_OUTPUT}"
+          if [[ -f tests/asm-test/Cargo.toml ]]; then
+            job=$(yq -c '.jobs."asm-test"' .github/workflows/ci.yml)
+            if [[ "${job}" == "null" ]]; then
+              printf 'asm-test=true\n' >>"${GITHUB_OUTPUT}"
+            fi
+          fi
           job=$(yq -c '.jobs.miri' .github/workflows/ci.yml)
           if [[ "${job}" == "null" ]]; then
             printf 'miri=true\n' >>"${GITHUB_OUTPUT}"
@@ -279,6 +349,7 @@ jobs:
     outputs:
       test-matrix: ${{ steps.prepare.outputs.matrix }}
       additional-no-std-crates: ${{ steps.prepare.outputs.additional-no-std-crates }}
+      asm-test: ${{ steps.prepare.outputs.asm-test }}
       fuzz: ${{ steps.prepare.outputs.fuzz }}
       miri: ${{ steps.prepare.outputs.miri }}
       msrv: ${{ steps.prepare.outputs.msrv }}
@@ -425,6 +496,14 @@ jobs:
           FEATURES: ${{ inputs.features }}
         if: inputs.direct-minimal-versions && steps.prepare.outputs.direct-minimal-versions == 'true'
 
+  asm-test:
+    needs: prepare
+    if: inputs.asm-test && needs.prepare.outputs.asm-test == 'true'
+    uses: $/.github/workflows/rust-asm-test.yml
+    with:
+      rust: ${{ inputs.asm-test-rust }}
+      esp: ${{ inputs.asm-test-esp }}
+
   codeql:
     if: inputs.codeql
     uses: $/.github/workflows/codeql.yml
@@ -466,3 +545,26 @@ jobs:
     needs: prepare
     if: inputs.release-dry-run && needs.prepare.outputs.release-dry-run == 'true'
     uses: $/.github/workflows/rust-release-dry-run.yml
+
+  sanitizer:
+    if: inputs.sanitizer
+    uses: $/.github/workflows/rust-sanitizer.yml
+    with:
+      rust: ${{ inputs.sanitizer-rust }}
+      address: ${{ inputs.sanitizer-address }}
+      memory: ${{ inputs.sanitizer-memory }}
+      thread: ${{ inputs.sanitizer-thread }}
+      features: ${{ inputs.sanitizer-features }}
+      args: ${{ inputs.sanitizer-args }}
+      flags: ${{ inputs.flags }}
+      fat-lto: ${{ inputs.sanitizer-fat-lto }}
+
+  valgrind:
+    if: inputs.valgrind
+    uses: $/.github/workflows/rust-valgrind.yml
+    with:
+      rust: ${{ inputs.valgrind-rust }}
+      features: ${{ inputs.valgrind-features }}
+      args: ${{ inputs.valgrind-args }}
+      flags: ${{ inputs.flags }}
+      fat-lto: ${{ inputs.valgrind-fat-lto }}

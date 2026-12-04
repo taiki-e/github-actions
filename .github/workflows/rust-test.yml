@@ -331,7 +331,7 @@ jobs:
         env:
           INPUT_ARGS: ${{ inputs.test-args }}
         if: inputs.doctest-nightly-only && !startsWith(matrix.rust, 'nightly')
-      - uses: taiki-e/install-action@cfdb7ed4ccc7c7dce37759eae89dc5674b469b39 # v2.90.3
+      - uses: taiki-e/install-action@75a7c0f87bd666af3cdb75c5b9e9d03ab6044e6f # v2.90.6
         with:
           tool: |
             rust@${{ matrix.rust }}${{ inputs.component }}${{ (!contains(inputs.component, 'rust-src') && inputs.careful && startsWith(matrix.rust, 'nightly')) && '+rust-src' || '' }}${{ (inputs.no-std && steps.prepare.outputs.no-std == 'true' && matrix.target == '') && format('+{0}', inputs.no-std-target) || '' }}

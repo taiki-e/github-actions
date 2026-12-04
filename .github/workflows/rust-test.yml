@@ -121,6 +121,18 @@ on:
         required: false
         type: string
         default: nightly
+      fuzz-libfuzzer:
+        required: false
+        type: boolean
+        default: true
+      fuzz-afl:
+        required: false
+        type: boolean
+        default: true
+      fuzz-honggfuzz:
+        required: false
+        type: boolean
+        default: true
       # miri-specific
       miri:
         required: false
@@ -519,6 +531,9 @@ jobs:
     uses: $/.github/workflows/rust-fuzz.yml
     with:
       rust: ${{ inputs.fuzz-rust }}
+      libfuzzer: ${{ inputs.fuzz-libfuzzer }}
+      afl: ${{ inputs.fuzz-afl }}
+      honggfuzz: ${{ inputs.fuzz-honggfuzz }}
 
   miri:
     needs: prepare

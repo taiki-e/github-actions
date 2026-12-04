@@ -37,6 +37,9 @@ on:
         required: false
         type: string
         default: --all-features
+      flags:
+        required: false
+        type: string
       test-args:
         required: false
         type: string
@@ -346,6 +349,11 @@ jobs:
         env:
           TARGET: ${{ matrix.target }}
         if: matrix.target != ''
+      - run: |
+          printf 'RUSTFLAGS=%s\n' "${RUSTFLAGS} ${INPUT_FLAGS}" >>"${GITHUB_ENV}"
+          printf 'RUSTDOCFLAGS=%s\n' "${RUSTDOCFLAGS} ${INPUT_FLAGS}" >>"${GITHUB_ENV}"
+        env:
+          INPUT_FLAGS: ${{ inputs.flags }}
       - run: cargo test --all ${FEATURES} ${TESTS:-} ${TARGET:-} ${DOCTEST_XCOMPILE:-} ${BUILD_STD:-} ${ARGS}
         env:
           ARGS: ${{ inputs.test-args }}
@@ -441,6 +449,7 @@ jobs:
       rust: ${{ inputs.miri-rust }}
       target: ${{ inputs.miri-target }}
       args: ${{ inputs.miri-args || inputs.test-args }}
+      flags: ${{ inputs.flags }}
       all-features: ${{ inputs.miri-all-features }}
       miriflags: ${{ inputs.miriflags }}
 

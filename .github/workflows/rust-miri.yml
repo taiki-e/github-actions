@@ -33,6 +33,9 @@ on:
         required: false
         type: boolean
         default: true
+      flags:
+        required: false
+        type: string
       miriflags:
         required: false
         type: string
@@ -63,6 +66,11 @@ jobs:
         with:
           tool: rust@${{ inputs.rust }}+miri
           fallback: none
+      - run: |
+          printf 'RUSTFLAGS=%s\n' "${RUSTFLAGS} ${INPUT_FLAGS}" >>"${GITHUB_ENV}"
+          printf 'RUSTDOCFLAGS=%s\n' "${RUSTDOCFLAGS} ${INPUT_FLAGS}" >>"${GITHUB_ENV}"
+        env:
+          INPUT_FLAGS: ${{ inputs.flags }}
       - run: printf 'MIRIFLAGS=%s\n' "${INPUT_MIRIFLAGS} -Zmiri-many-seeds=0..16" >>"${GITHUB_ENV}"
         env:
           INPUT_MIRIFLAGS: ${{ inputs.miriflags }}

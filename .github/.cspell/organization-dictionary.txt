@@ -24,6 +24,7 @@ gnuabiv
 gnuasan
 gnueabi
 gnueabihf
+gnuelfv
 gnullvm
 gnumsan
 gnuspe
@@ -34,6 +35,7 @@ hyperlight
 illumos
 imac
 imafc
+imfc
 iosock
 libnx
 lynxos

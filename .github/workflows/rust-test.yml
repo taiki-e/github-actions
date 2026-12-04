@@ -48,20 +48,19 @@ on:
         required: false
         type: boolean
         default: false
+      careful:
+        required: false
+        type: boolean
+        default: true
+      careful-args:
+        required: false
+        type: string
       # CodeQL-specific
       codeql:
         required: false
         type: boolean
         default: true
       codeql-rust:
-        required: false
-        type: string
-      # cargo-careful-specific
-      careful:
-        required: false
-        type: boolean
-        default: true
-      careful-args:
         required: false
         type: string
       # build-specific
@@ -332,18 +331,12 @@ jobs:
         env:
           INPUT_ARGS: ${{ inputs.test-args }}
         if: inputs.doctest-nightly-only && !startsWith(matrix.rust, 'nightly')
-      - uses: taiki-e/cache-cargo-install-action@9ee83daaa7b96a6fab930949ecf1122bba04a389 # v3.0.8
-        with:
-          tool: cargo-careful
-        if: inputs.careful && startsWith(matrix.rust, 'nightly') && startsWith(matrix.os, 'ubuntu') && contains(matrix.os, '-arm')
       - uses: taiki-e/install-action@cfdb7ed4ccc7c7dce37759eae89dc5674b469b39 # v2.90.3
         with:
-          # Skip cargo-careful on i686-pc-windows-gnu because cannot find cannot find crt2.o/rsbegin.o/rsend.o when building std
           tool: |
             rust@${{ matrix.rust }}${{ inputs.component }}${{ (!contains(inputs.component, 'rust-src') && inputs.careful && startsWith(matrix.rust, 'nightly')) && '+rust-src' || '' }}${{ (inputs.no-std && steps.prepare.outputs.no-std == 'true' && matrix.target == '') && format('+{0}', inputs.no-std-target) || '' }}
             cargo-hack
             ${{ (inputs.minimal-versions && steps.prepare.outputs.minimal-versions == 'true' || inputs.direct-minimal-versions && steps.prepare.outputs.direct-minimal-versions == 'true') && 'cargo-minimal-versions' || '' }}
-            ${{ inputs.careful && startsWith(matrix.rust, 'nightly') && !(endsWith(matrix.rust, 'i686-pc-windows-gnu') || matrix.target == 'i686-pc-windows-gnu') && !(startsWith(matrix.os, 'ubuntu') && contains(matrix.os, '-arm')) && 'cargo-careful' || '' }}
           fallback: none
       - uses: taiki-e/setup-cross-toolchain-action@0375eb1d01bea430aa3202965839a7092960a23b # v1.43.1
         with:
@@ -368,12 +361,25 @@ jobs:
           CARGO_PROFILE_RELEASE_CODEGEN_UNITS: 1
           CARGO_PROFILE_RELEASE_LTO: fat
         if: inputs.test-fat-lto
-      - run: cargo careful test --all ${FEATURES} ${TARGET:-} ${DOCTEST_XCOMPILE:-} ${ARGS}
+      - name: Test with extra checks
+        run: |
+          # https://github.com/RalfJung/cargo-careful/blob/v0.4.10/src/main.rs#L15
+          flags='-C debug-assertions=on -Z extra-const-ub-checks -Z strict-init-checks --cfg careful'
+          export RUSTFLAGS="${flags} ${RUSTFLAGS} -Z randomize-layout"
+          export RUSTDOCFLAGS="${flags} ${RUSTDOCFLAGS} -Z randomize-layout"
+          args=(-Z build-std)
+          if [[ "${RUNNER_OS}" == 'macOS' && ( -z "${TARGET:-}" || "${TARGET}" == *-darwin ) ]]; then
+            checker="$(xcode-select --print-path)/usr/lib/libMainThreadChecker.dylib"
+            if [[ -f "${checker}" ]]; then
+              args+=(--config "env.DYLD_INSERT_LIBRARIES='${checker}'")
+            fi
+          fi
+          # shellcheck disable=SC2153
+          cargo test "${args[@]}" --all ${FEATURES} ${TARGET:-} ${DOCTEST_XCOMPILE:-} ${ARGS}
         env:
           ARGS: ${{ inputs.careful-args || inputs.test-args }}
           FEATURES: ${{ inputs.features }}
-          RUSTDOCFLAGS: ${{ env.RUSTDOCFLAGS }} -Z randomize-layout
-          RUSTFLAGS: ${{ env.RUSTFLAGS }} -Z randomize-layout
+        # Skip cargo-careful on i686-pc-windows-gnu because cannot find cannot find crt2.o/rsbegin.o/rsend.o when building std
         if: inputs.careful && startsWith(matrix.rust, 'nightly') && !(endsWith(matrix.rust, 'i686-pc-windows-gnu') || matrix.target == 'i686-pc-windows-gnu')
       - run: cargo hack build --workspace --no-private --feature-powerset ${OPTIONAL_DEPS} --no-dev-deps ${TARGET:-} ${BUILD_STD:-} ${ARGS}
         env:

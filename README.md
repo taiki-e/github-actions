@@ -19,7 +19,7 @@ supposed to only be used in infra managed by us.
 - [**codeql**](.github/workflows/codeql.yml): Run CodeQL analysis for a single language.
 - [**gen**](.github/workflows/gen.yml): Run code generator and open PR if new change available.
 - [**rust-release**](.github/workflows/rust-release.yml): Create and push the release commit and tag, publish crates, create GitHub release, and optionally upload binaries.
-- [**rust-test**](.github/workflows/rust-test.yml): Run various builds/tests for Rust code. (`cargo test`, `cargo careful test`, `cargo hack build --feature-powerset`, `cargo minimal-versions build`, and the following reusable workflows if setup exists)
+- [**rust-test**](.github/workflows/rust-test.yml): Run various builds/tests for Rust code. (`cargo test`, `cargo test -Z build-std` with extra checks, `cargo hack build --feature-powerset`, `cargo minimal-versions build`, and the following reusable workflows if setup exists)
   - [**codeql**](.github/workflows/codeql.yml): Run CodeQL analysis for Rust.
   - [**rust-fuzz**](.github/workflows/rust-fuzz.yml): Run fuzzing with `cargo fuzz`, `cargo afl`, and `cargo hfuzz`.
   - [**rust-miri**](.github/workflows/rust-miri.yml): Run `cargo miri test` in strict mode.

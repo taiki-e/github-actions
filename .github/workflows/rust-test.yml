@@ -82,7 +82,10 @@ on:
       no-std-args:
         required: false
         type: string
-      additional-no-std-crates:
+      no-std-additional-crates:
+        required: false
+        type: string
+      no-std-additional-crates-args:
         required: false
         type: string
       # cargo-minimal-versions-specific
@@ -333,11 +336,11 @@ jobs:
             add_matrix "${target}" "${last}"
           done
           printf 'matrix=%s\n' "{\"include\":[${matrix#,}]}" >>"${GITHUB_OUTPUT}"
-          additional_no_std_crates=''
-          if [[ -n "${ADDITIONAL_NO_STD_CRATES}" ]]; then
-            additional_no_std_crates=$(normalize_comma_or_space_separated "${ADDITIONAL_NO_STD_CRATES}")
+          no_std_additional_crates=''
+          if [[ -n "${NO_STD_ADDITIONAL_CRATES}" ]]; then
+            no_std_additional_crates=$(normalize_comma_or_space_separated "${NO_STD_ADDITIONAL_CRATES}")
           fi
-          printf 'additional-no-std-crates=%s\n' "${additional_no_std_crates}" >>"${GITHUB_OUTPUT}"
+          printf 'no-std-additional-crates=%s\n' "${no_std_additional_crates}" >>"${GITHUB_OUTPUT}"
           if [[ -f tests/asm-test/Cargo.toml ]]; then
             job=$(yq -c '.jobs."asm-test"' .github/workflows/ci.yml)
             if [[ "${job}" == "null" ]]; then
@@ -357,10 +360,10 @@ jobs:
         env:
           INPUT_RUST: ${{ inputs.rust }}
           INPUT_TARGET: ${{ inputs.target }}
-          ADDITIONAL_NO_STD_CRATES: ${{ inputs.additional-no-std-crates }}
+          NO_STD_ADDITIONAL_CRATES: ${{ inputs.no-std-additional-crates }}
     outputs:
       test-matrix: ${{ steps.prepare.outputs.matrix }}
-      additional-no-std-crates: ${{ steps.prepare.outputs.additional-no-std-crates }}
+      no-std-additional-crates: ${{ steps.prepare.outputs.no-std-additional-crates }}
       asm-test: ${{ steps.prepare.outputs.asm-test }}
       fuzz: ${{ steps.prepare.outputs.fuzz }}
       miri: ${{ steps.prepare.outputs.miri }}
@@ -420,7 +423,7 @@ jobs:
       - uses: taiki-e/install-action@75a7c0f87bd666af3cdb75c5b9e9d03ab6044e6f # v2.90.6
         with:
           tool: |
-            rust@${{ matrix.rust }}${{ inputs.component }}${{ (!contains(inputs.component, 'rust-src') && inputs.careful && startsWith(matrix.rust, 'nightly')) && '+rust-src' || '' }}${{ (inputs.no-std && steps.prepare.outputs.no-std == 'true' && matrix.target == '') && format('+{0}', inputs.no-std-target) || '' }}
+            rust@${{ matrix.rust }}${{ inputs.component }}${{ (!contains(inputs.component, 'rust-src') && inputs.careful && startsWith(matrix.rust, 'nightly')) && '+rust-src' || '' }}
             cargo-hack
             ${{ (inputs.minimal-versions && steps.prepare.outputs.minimal-versions == 'true' || inputs.direct-minimal-versions && steps.prepare.outputs.direct-minimal-versions == 'true') && 'cargo-minimal-versions' || '' }}
           fallback: none
@@ -479,24 +482,79 @@ jobs:
         env:
           ARGS: ${{ inputs.build-args }}
           OPTIONAL_DEPS: ${{ inputs.optional-deps }}
-      - run: cargo hack build --workspace --no-private --feature-powerset ${OPTIONAL_DEPS} --no-dev-deps --target "${TARGET}" ${ARGS}
+      - name: Build no-std targets
+        run: |
+          retry() {
+            for i in {1..10}; do
+              if "$@"; then
+                return 0
+              fi
+              sleep "${i}"
+            done
+            "$@"
+          }
+          read -ra targets <<<"${INPUT_TARGETS//[$',\r\n']/ }"
+          rustc_target_list=$(rustc --print target-list)
+          rustup_target_list=$(rustup target list | cut -d' ' -f1)
+          version=$(rustc -vV)
+          release=$(sed -n 's/^release: //p' <<<"${version}")
+          llvm_version=$(sed -nE 's/^LLVM version: ([0-9]+).*/\1/p' <<<"${version}")
+          rust_src_installed=''
+          for target in "${targets[@]}"; do
+            if [[ "${target}" == avr-none ]] && ! grep -Fxq -- "${target}" <<<"${rustc_target_list}" &&
+              grep -Fxq -- avr-unknown-gnu-atmega328 <<<"${rustc_target_list}"; then
+              target=avr-unknown-gnu-atmega328 # before https://github.com/rust-lang/rust/pull/131651
+            fi
+            target_args=(--target "${target}")
+            if grep -Fxq -- "${target}" <<<"${rustup_target_list}"; then
+              retry rustup target add "${target}"
+            elif [[ ! "${release}" =~ nightly|dev ]]; then
+              printf 'info: skipping %s (no prebuilt rust-std on Rust %s)\n' "${target}" "${release}"
+              continue
+            elif grep -Fxq -- "${target}" <<<"${rustc_target_list}"; then
+              if [[ -z "${rust_src_installed}" ]]; then
+                retry rustup component add rust-src
+                rust_src_installed=1
+              fi
+              target_args+=(-Z 'build-std=core,alloc')
+            else
+              printf '::error::target %s is unavailable on Rust %s\n' "${target}" "${release}"
+              exit 1
+            fi
+            (
+              if [[ "${target}" == avr* ]]; then
+                if [[ "${llvm_version:-0}" -eq 16 ]]; then
+                  # https://github.com/rust-lang/compiler-builtins/issues/523
+                  RUSTFLAGS+=' -C linker-plugin-lto -C codegen-units=1'
+                elif [[ "${llvm_version:-0}" -ge 17 ]]; then
+                  # https://github.com/rust-lang/rust/issues/88252
+                  RUSTFLAGS+=' -C opt-level=s'
+                fi
+                if [[ "${target}" == avr-none ]]; then
+                  RUSTFLAGS+=' -C target-cpu=atmega328p'
+                fi
+              fi
+              (
+                set -x
+                # shellcheck disable=SC2086
+                cargo hack build --workspace --no-private --feature-powerset ${OPTIONAL_DEPS} --no-dev-deps "${target_args[@]}" ${ARGS}
+              )
+              while IFS= read -rd, crate; do
+                (
+                  set -x
+                  # shellcheck disable=SC2086
+                  cargo build --manifest-path "${crate}/Cargo.toml" "${target_args[@]}" ${ADDITIONAL_CRATES_ARGS}
+                )
+              done <<<"${ADDITIONAL_CRATES}"
+            )
+          done
         env:
           ARGS: ${{ inputs.no-std-args }}
           OPTIONAL_DEPS: ${{ inputs.optional-deps }}
-          TARGET: ${{ inputs.no-std-target }}
+          INPUT_TARGETS: ${{ inputs.no-std-target }}
+          ADDITIONAL_CRATES: ${{ needs.prepare.outputs.no-std-additional-crates }}
+          ADDITIONAL_CRATES_ARGS: ${{ needs.prepare.outputs.no-std-additional-crates-args }}
         if: inputs.no-std && steps.prepare.outputs.no-std == 'true' && matrix.target == ''
-      - run: |
-          while IFS= read -rd,; do
-            (
-              set -x
-              cargo build --manifest-path "${REPLY}"/Cargo.toml --target "${TARGET}" ${ARGS}
-            )
-          done <<<"${CRATES}"
-        env:
-          ARGS: ${{ inputs.no-std-args }}
-          TARGET: ${{ inputs.no-std-target }}
-          CRATES: ${{ needs.prepare.outputs.additional-no-std-crates }}
-        if: inputs.no-std && steps.prepare.outputs.no-std == 'true' && matrix.target == '' && needs.prepare.outputs.additional-no-std-crates != ''
       - run: cargo minimal-versions build --workspace --no-private --detach-path-deps=skip-exact ${FEATURES} ${TARGET:-} ${BUILD_STD:-} ${ARGS}
         env:
           ARGS: ${{ inputs.minimal-versions-args }}

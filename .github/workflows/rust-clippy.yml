@@ -126,7 +126,7 @@ jobs:
             while IFS= read -rd,; do
               if [[ "${REPLY}" == "${host}" ]] || [[ "${REPLY}" == 'host' ]]; then
                 run_host=1
-              elif rustup target list | cut -d' ' -f1 | grep -Eq "^${REPLY}$"; then
+              elif rustup target list | cut -d' ' -f1 | grep -Fxq -- "${REPLY}"; then
                 retry rustup target add "${REPLY}"
                 targets+=(--target="${REPLY}")
               else

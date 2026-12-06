@@ -374,7 +374,7 @@ jobs:
             sed -Ei \
               -e "s/^## \\[Unreleased\\]/## [Unreleased]\\n\\n## [${version}] - ${release_date}/" \
               -e "s#^\[Unreleased\]: https://.*#[Unreleased]: ${remote_url}/compare/${TAG}...HEAD\\n[${version}]: ${remote_url}/compare/${prev_tag}...${TAG}#" "${changelog}"
-            if ! grep -Eq "^## \\[${version//./\\.}\\] - ${release_date}$" "${changelog}"; then
+            if ! grep -Fxq "## [${version}] - ${release_date}" "${changelog}"; then
               bail "failed to update ${changelog}"
             fi
             if ! grep -Eq "^\\[${version//./\\.}\\]: " "${changelog}"; then
@@ -382,7 +382,7 @@ jobs:
             fi
           else
             # Make sure the release exists in changelog.
-            if ! grep -Eq "^## \\[${version//./\\.}\\] - ${release_date}$" "${changelog}"; then
+            if ! grep -Fxq "## [${version}] - ${release_date}" "${changelog}"; then
               bail "release ${version} does not exist in ${changelog} or has wrong release date"
             fi
             if ! grep -Eq "^\\[${version//./\\.}\\]: " "${changelog}"; then
@@ -651,7 +651,7 @@ jobs:
             sed -Ei \
               -e "s/^## \\[Unreleased\\]/## [Unreleased]\\n\\n## [${version}] - ${release_date}/" \
               -e "s#^\[Unreleased\]: https://.*#[Unreleased]: ${remote_url}/compare/${TAG}...HEAD\\n[${version}]: ${remote_url}/compare/${prev_tag}...${TAG}#" "${changelog}"
-            if ! grep -Eq "^## \\[${version//./\\.}\\] - ${release_date}$" "${changelog}"; then
+            if ! grep -Fxq "## [${version}] - ${release_date}" "${changelog}"; then
               bail "failed to update ${changelog}"
             fi
             if ! grep -Eq "^\\[${version//./\\.}\\]: " "${changelog}"; then

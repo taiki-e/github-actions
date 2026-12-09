@@ -154,23 +154,6 @@ on:
         required: false
         type: string
         default: v
-      rust:
-        required: false
-        type: string
-        default: stable
-      target:
-        required: false
-        type: string
-      args:
-        required: false
-        type: string
-      package:
-        required: false
-        type: string
-      workspace:
-        required: false
-        type: boolean
-        default: false
       changelog:
         required: false
         type: string
@@ -189,6 +172,23 @@ on:
       commit-prefix:
         required: false
         type: string
+      rust:
+        required: false
+        type: string
+        default: stable
+      target:
+        required: false
+        type: string
+      args:
+        required: false
+        type: string
+      package:
+        required: false
+        type: string
+      workspace:
+        required: false
+        type: boolean
+        default: false
       bin:
         required: false
         type: string

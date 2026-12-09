@@ -147,9 +147,9 @@ jobs:
       - uses: $/set-deny-warnings
       - uses: $/free-device-space
         if: (startsWith(matrix.os, 'ubuntu') || matrix.os == '') && inputs.linux-free-device-space
-      - uses: taiki-e/install-action@75a7c0f87bd666af3cdb75c5b9e9d03ab6044e6f # v2.90.6
+      - uses: taiki-e/install-action@ddbdb3c12fbe943b2930a6348dda5ca57d70454f # v2.90.18
         with:
-          tool: cargo-hack
+          tool: cargo-hack@0.6.48
           fallback: none
       # Make sure this crate can be built with MSRV and all later versions.
       # However, this takes time, so for PR, set the version interval.
@@ -202,10 +202,9 @@ jobs:
           if [[ "${INPUT_ALL_FEATURES}" == 'true' ]]; then
             args=(--all-features "${args[@]}")
           fi
-          # TODO: add --clean-toolchain-per-version to cargo-hack
           (
             set -x
-            cargo hack build --no-dev-deps --clean-per-version --version-range "${version_range}" "${args[@]}"
+            cargo hack build --no-dev-deps --clean-per-version --clean-toolchain-per-version --version-range "${version_range}" "${args[@]}"
           )
         env:
           INPUT_ARGS: ${{ inputs.args }}

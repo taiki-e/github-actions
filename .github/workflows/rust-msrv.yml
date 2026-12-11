@@ -147,7 +147,7 @@ jobs:
       - uses: $/set-deny-warnings
       - uses: $/free-device-space
         if: (startsWith(matrix.os, 'ubuntu') || matrix.os == '') && inputs.linux-free-device-space
-      - uses: taiki-e/install-action@ddbdb3c12fbe943b2930a6348dda5ca57d70454f # v2.90.18
+      - uses: taiki-e/install-action@073e1fd0bc889c9aee68dbaaa927cde1b5653a83 # v2.90.11
         with:
           tool: cargo-hack@0.6.48
           fallback: none

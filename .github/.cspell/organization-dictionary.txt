@@ -179,6 +179,7 @@ SIGILL
 STOPSIGNAL
 subcmd
 taplo
+textconv
 tlsv
 tomlq
 toplevel

@@ -504,7 +504,7 @@ jobs:
           for target in "${targets[@]}"; do
             if [[ "${target}" == avr-none ]] && ! grep -Fxq -- "${target}" <<<"${rustc_target_list}" &&
               grep -Fxq -- avr-unknown-gnu-atmega328 <<<"${rustc_target_list}"; then
-              target=avr-unknown-gnu-atmega328 # before https://github.com/rust-lang/rust/pull/131651
+              target=avr-unknown-gnu-atmega328 # From Rust 1.48 to 1.87 (https://github.com/rust-lang/rust/pull/131651).
             fi
             target_args=(--target "${target}")
             if grep -Fxq -- "${target}" <<<"${rustup_target_list}"; then

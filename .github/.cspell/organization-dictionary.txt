@@ -79,6 +79,7 @@ wali
 wasi
 wasip
 watchos
+webp
 xous
 xtensa
 zkvm

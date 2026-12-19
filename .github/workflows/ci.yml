@@ -40,7 +40,9 @@ jobs:
           - ubuntu-22.04
           - ubuntu-22.04-arm
           - ubuntu-slim
+          - xcode-27
           - macos-26
+          - macos-26-intel
           - macos-15
           - macos-15-intel
           - windows-2025

@@ -202,7 +202,7 @@ jobs:
           tool: rust@${{ inputs.rust }},cargo-deny,cargo-hack
           fallback: none
         if: inputs.deny && needs.prepare.outputs.rust-pub == 'true'
-      - run: cat -- tools/.tidy-check-license-headers
+      - run: cat -- tools/.tidy/config.yml
       - run: cat -- .cspell.json
       - run: tools/tidy.sh
         env:

@@ -147,9 +147,9 @@ jobs:
       - uses: $/set-deny-warnings
       - uses: $/free-device-space
         if: (startsWith(matrix.os, 'ubuntu') || matrix.os == '') && inputs.linux-free-device-space
-      - uses: taiki-e/install-action@b581dad4aab2de49d9f6c9a8dfadeeef765c8960 # v2.90.13
+      - uses: taiki-e/install-action@6b1983e84476c97f6b18dcdbcd440e2c7b9cb579 # v2.91.0
         with:
-          tool: cargo-hack@0.6.48
+          tool: cargo-hack
           fallback: none
       # Make sure this crate can be built with MSRV and all later versions.
       # However, this takes time, so for PR, set the version interval.

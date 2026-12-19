@@ -32,10 +32,10 @@ git diff --exit-code
 git diff --exit-code --staged
 
 # Make sure that the release was created from an allowed branch.
-if ! git branch | grep -Eq '\* main$'; then
+if ! grep -Eq '\* main$' < <(git branch); then
   bail "current branch is not 'main'"
 fi
-if ! git remote -v | grep -F origin | grep -Eq 'github\.com[:/]taiki-e/'; then
+if ! grep -E '^origin\b.*github\.com[:/]taiki-e/' < <(git remote -v); then
   bail "cannot publish a new release from fork repository"
 fi
 

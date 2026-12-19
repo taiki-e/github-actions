@@ -28,7 +28,7 @@ bail() {
 if [[ $# -gt 1 ]]; then
   bail "invalid argument '$2'"
 fi
-if { sed --help 2>&1 || true; } | grep -Eq -e '-i extension'; then
+if grep -Eq -e '-i extension' < <(sed --help 2>&1 || true); then
   in_place=(-i '')
 else
   in_place=(-i)
@@ -39,10 +39,10 @@ git diff --exit-code
 git diff --exit-code --staged
 
 # Make sure that the release was created from an allowed branch.
-if ! git branch | grep -Eq '\* main$'; then
+if ! grep -Eq '\* main$' < <(git branch); then
   bail "current branch is not 'main'"
 fi
-if ! git remote -v | grep -F origin | grep -Eq 'github\.com[:/]taiki-e/'; then
+if ! grep -E '^origin\b.*github\.com[:/]taiki-e/' < <(git remote -v); then
   bail "cannot publish a new release from fork repository"
 fi
 

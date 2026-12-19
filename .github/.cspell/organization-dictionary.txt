@@ -166,6 +166,7 @@ noprofile
 norc
 nullary
 pacman
+pathspecs
 pkgin
 powerset
 ranlib
@@ -180,6 +181,7 @@ subcmd
 taplo
 tlsv
 tomlq
+toplevel
 tsan
 zigbuild
 zizmor

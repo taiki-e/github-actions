@@ -26,7 +26,7 @@ case "$1" in
         '' | '#'* | '//'*) continue ;;
       esac
       trace=$(npx -y cspell trace "${word}" </dev/null)
-      if grep -Fv -e "${dictionary}" <<<"${trace}" | grep -Eq "^${word} \\* [^ ]+\*"; then
+      if grep -Eq "^${word} \\* [^ ]+\*" < <(grep -Fv -e "${dictionary}" <<<"${trace}"); then
         grep_args+=(-e "^${word}$")
       fi
     done <<<"$(<"${dictionary}")"

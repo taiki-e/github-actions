@@ -4,10 +4,14 @@ set -CeEuo pipefail
 IFS=$'\n\t'
 trap -- 's=$?; printf >&2 "%s\n" "${0##*/}:${LINENO}: \`${BASH_COMMAND}\` exit with ${s}"; exit ${s}' ERR
 
-(
-  set -x
-  df -h
-)
+x() {
+  (
+    set -x
+    "$@"
+  )
+}
+
+x df -h
 
 if [[ "${RUNNER_ENVIRONMENT:-}" != 'github-hosted' ]]; then
   exit 0
@@ -219,26 +223,21 @@ case "${RUNNER_OS}" in
     ;;
   *) bail "unrecognized runner.os '${RUNNER_OS}'" ;;
 esac
-if [[ ${#dirs[@]} -gt 0 ]]; then
-  for dir in "${dirs[@]}"; do
-    if [[ ! -d "${dir}" ]]; then
+if [[ ${#dirs[@]} -eq 0 ]]; then
+  exit 0
+fi
+for dir in "${dirs[@]}"; do
+  if [[ ! -d "${dir}" ]]; then
+    continue
+  fi
+  if [[ "${RUNNER_OS}" == 'Linux' ]]; then
+    filesystem=$(stat -f -c %T -- "${dir}")
+    # A directory can be on a separate OverlayFS mount.
+    if [[ "${filesystem}" == 'overlayfs' ]]; then
       continue
     fi
-    if [[ "${RUNNER_OS}" == 'Linux' ]]; then
-      filesystem=$(stat -f -c %T -- "${dir}")
-      # A directory can be on a separate OverlayFS mount.
-      if [[ "${filesystem}" == 'overlayfs' ]]; then
-        continue
-      fi
-    fi
-    (
-      set -x
-      time sudo find "${dir}" -type f -delete
-    )
-  done
-fi
+  fi
+  x time sudo find "${dir}" -type f -delete
+done
 
-(
-  set -x
-  df -h
-)
+x df -h

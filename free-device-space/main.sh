@@ -9,9 +9,23 @@ trap -- 's=$?; printf >&2 "%s\n" "${0##*/}:${LINENO}: \`${BASH_COMMAND}\` exit w
   df -h
 )
 
+if [[ "${RUNNER_ENVIRONMENT:-}" != 'github-hosted' ]]; then
+  exit 0
+fi
+
 dirs=()
 case "${RUNNER_OS}" in
   Linux)
+    if [[ -e /.dockerenv || -e /run/.containerenv || -e /run/systemd/container ]] \
+      || systemd-detect-virt --container --quiet 2>/dev/null; then
+      exit 0
+    fi
+    # On ubuntu-slim, deleting files on OverlayFS creates whiteouts.
+    # https://docs.kernel.org/filesystems/overlayfs.html#whiteouts-and-opaque-directories
+    if ! filesystem=$(stat -f -c %T -- /) || [[ "${filesystem}" == 'overlayfs' ]]; then
+      exit 0
+    fi
+
     # GitHub-hosted Ubuntu runners have 14-20GB of free space.
     # There is a tradeoff here between the amount of files deleted and
     # performance. Deleting android and node_modules is particularly
@@ -212,8 +226,7 @@ if [[ ${#dirs[@]} -gt 0 ]]; then
     fi
     if [[ "${RUNNER_OS}" == 'Linux' ]]; then
       filesystem=$(stat -f -c %T -- "${dir}")
-      # On ubuntu-slim, deleting files on OverlayFS creates whiteouts.
-      # https://docs.kernel.org/filesystems/overlayfs.html#whiteouts-and-opaque-directories
+      # A directory can be on a separate OverlayFS mount.
       if [[ "${filesystem}" == 'overlayfs' ]]; then
         continue
       fi

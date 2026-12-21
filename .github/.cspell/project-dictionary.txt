@@ -9,6 +9,7 @@ chromedriver
 cmdline
 cmin
 consolefonts
+containerenv
 cpan
 CPUFREQ
 dedupe
@@ -47,5 +48,6 @@ tcltk
 TOCTOU
 TZDIR
 venv
+virt
 waagent
 zoneinfo

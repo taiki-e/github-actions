@@ -30,6 +30,20 @@ case "${RUNNER_OS}" in
       exit 0
     fi
 
+    # Online discard can make deleting many files slow on Azure. The runner
+    # VM is discarded after the job, so there is no need to TRIM its disk.
+    # Only remount a single ext4 root. findmnt decodes escaped commas,
+    # so skip quoted values and options naming quota files.
+    # Avoid a here-string, which may need a temporary file on a full disk.
+    if root_mount=$(findmnt -rn -o FSTYPE,OPTIONS -M /) \
+      && [[ "${root_mount}" == 'ext4 '* && "${root_mount}" != *$'\n'* ]]; then
+      options=",${root_mount#* },"
+      if [[ "${options}" == *,rw,* && "${options}" == *',discard,'* && "${options}" != *'"'* && "${options}" != *'quota='* ]]; then
+        x sudo mount --options-source mtab -o remount,nodiscard / \
+          || printf '::warning::failed to disable online discard on /\n'
+      fi
+    fi
+
     # GitHub-hosted Ubuntu runners have 14-20GB of free space.
     # There is a tradeoff here between the amount of files deleted and
     # performance. Deleting android and node_modules is particularly

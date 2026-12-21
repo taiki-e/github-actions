@@ -34,6 +34,7 @@ LOCPATH
 loong
 mecab
 mipsle
+mtab
 NLSPATH
 overlayfs
 PERLIO

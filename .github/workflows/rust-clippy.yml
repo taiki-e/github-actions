@@ -227,7 +227,7 @@ jobs:
             cat >/tmp/clippy-wrapper.sh <<EOF
           #!/bin/sh
           set -eu
-          clippy-driver ${clippy_args[*]} "\$@"
+          exec clippy-driver ${clippy_args[*]} "\$@"
           EOF
             printf '%s\n' "+ cat -- /tmp/clippy-wrapper.sh"
             cat -- /tmp/clippy-wrapper.sh

@@ -18,7 +18,7 @@ npx() { command npx --min-release-age=14 --ignore-scripts=true --allow-git=none 
 
 case "$1" in
   clean)
-    cd -- "$(dirname -- "$0")"/..
+    CDPATH='' cd -P -- "$(dirname -- "$0")"/..
     dictionary=.github/.cspell/organization-dictionary.txt
     grep_args=()
     while IFS= read -r word; do

@@ -1,0 +1,21 @@
+{
+  "name": "Actions protection for all workflows",
+  "target": "actions",
+  "enforcement": "active",
+  "conditions": {},
+  "rules": [
+    {
+      "type": "restrict_action_events",
+      "parameters": {
+        "allowed_events": [
+          "pull_request",
+          "push",
+          "schedule",
+          "workflow_call",
+          "workflow_dispatch"
+        ]
+      }
+    }
+  ],
+  "bypass_actors": []
+}

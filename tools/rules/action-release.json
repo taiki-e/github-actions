@@ -1,5 +1,5 @@
 {
-  "name": "Actions protection for release workflow",
+  "name": "Actions protection for release workflows",
   "target": "actions",
   "enforcement": "active",
   "conditions": {

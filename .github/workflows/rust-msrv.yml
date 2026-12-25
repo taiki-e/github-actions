@@ -147,7 +147,7 @@ jobs:
       - uses: $/set-deny-warnings
       - uses: $/free-device-space
         if: runner.os == 'Linux' && inputs.linux-free-device-space
-      - uses: taiki-e/install-action@6b1983e84476c97f6b18dcdbcd440e2c7b9cb579 # v2.91.0
+      - uses: taiki-e/install-action@b1bff72f9b577aab3eca17ec2d85fb5926c2c457 # v2.90.19
         with:
           tool: cargo-hack
           fallback: none

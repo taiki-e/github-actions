@@ -407,20 +407,6 @@ jobs:
         env:
           RUST_TOOLCHAIN: ${{ matrix.rust }}
         if: inputs.no-std || inputs.minimal-versions || inputs.direct-minimal-versions
-      - name: Prepare for doctest-nightly-only
-        run: |
-          while IFS= read -rd' ' arg; do
-            case "${arg}" in
-              --) break ;;
-              --lib | --bin | --bin=* | --bins | --example | --example=* | --examples | --test | --test=* | --tests | --bench | --bench=* | --benches | --all-targets)
-                exit 0 # doctest is already skipped.
-                ;;
-            esac
-          done <<<"${INPUT_ARGS//[$'\r\n\t']/ } " # Normalize whitespace characters into space.
-          printf 'TESTS=--tests\n' >>"${GITHUB_ENV}"
-        env:
-          INPUT_ARGS: ${{ inputs.test-args }}
-        if: inputs.doctest-nightly-only && !startsWith(matrix.rust, 'nightly')
       - uses: taiki-e/install-action@b1bff72f9b577aab3eca17ec2d85fb5926c2c457 # v2.90.19
         with:
           tool: |
@@ -432,15 +418,58 @@ jobs:
         with:
           target: ${{ matrix.target }}
         if: matrix.target != ''
-      - run: printf 'TARGET=--target=%s\n' "${TARGET}" >>"${GITHUB_ENV}"
-        env:
-          TARGET: ${{ matrix.target }}
-        if: matrix.target != ''
-      - run: |
+      - name: Prepare test flags
+        run: |
+          rustc_verbose_version=$(rustc -vV)
+          host=$(grep -E '^host:' <<<"${rustc_verbose_version}" | cut -d' ' -f2)
+          if [[ "${TARGET}" == "host-tuple" ]]; then
+            TARGET="${host}"
+          fi
+          rustc_version=$(grep -E '^release:' <<<"${rustc_verbose_version}" | cut -d' ' -f2)
+          rustc_minor_version="${rustc_version#*.}"
+          rustc_minor_version="${rustc_minor_version%%.*}"
+          if [[ -n "${TARGET}" ]]; then
+            printf 'TARGET=--target=%s\n' "${TARGET}" >>"${GITHUB_ENV}"
+          else
+            TARGET="${host}"
+          fi
+          target_lower="${TARGET//-/_}"
+          target_lower="${target_lower//./_}"
+          target_upper=$(tr '[:lower:]' '[:upper:]' <<<"${target_lower}")
+          runner_var="CARGO_TARGET_${target_upper}_RUNNER"
+          if [[ "${TARGET}" != x86_64* && "${!runner_var:-}" == *qemu* ]]; then
+            INPUT_FLAGS="--cfg qemu ${INPUT_FLAGS}"
+          fi
+
+          skip_doctests() {
+            local arg
+            while IFS= read -rd' ' arg; do
+              case "${arg}" in
+                --) break ;;
+                --doc | --lib | --bin | --bin=* | --bins | --example | --example=* | --examples | --test | --test=* | --tests | --bench | --bench=* | --benches | --all-targets)
+                  return # Respect explicit target selection.
+                  ;;
+              esac
+            done <<<"${2//[$'\r\n\t']/ } " # Normalize whitespace characters into space.
+            printf '%s=--tests\n' "$1" >>"${GITHUB_ENV}"
+          }
+          # Use merged doctests stabilized for 2024 edition on nightly.
+          # https://github.com/rust-lang/rust/pull/149565
+          if [[ "${rustc_version}" =~ nightly|dev && ${rustc_minor_version} -gt 94 ]]; then
+            RUSTDOCFLAGS+=' -Z unstable-options --merge-doctests=yes'
+          elif [[ "${SKIP_DOCTESTS}" == 'true' || "${!runner_var:-}" == *qemu* ]]; then
+            # Unmerged doctests are slow on QEMU.
+            skip_doctests TESTS "${INPUT_ARGS}"
+            skip_doctests CAREFUL_TESTS "${INPUT_CAREFUL_ARGS}"
+          fi
           printf 'RUSTFLAGS=%s\n' "${RUSTFLAGS} ${INPUT_FLAGS}" >>"${GITHUB_ENV}"
           printf 'RUSTDOCFLAGS=%s\n' "${RUSTDOCFLAGS} ${INPUT_FLAGS}" >>"${GITHUB_ENV}"
         env:
+          TARGET: ${{ matrix.target }}
           INPUT_FLAGS: ${{ inputs.flags }}
+          INPUT_ARGS: ${{ inputs.test-args }}
+          INPUT_CAREFUL_ARGS: ${{ inputs.careful-args || inputs.test-args }}
+          SKIP_DOCTESTS: ${{ inputs.doctest-nightly-only && !startsWith(matrix.rust, 'nightly') }}
       - run: cargo test --all ${FEATURES} ${TESTS:-} ${TARGET:-} ${DOCTEST_XCOMPILE:-} ${BUILD_STD:-} ${ARGS}
         env:
           ARGS: ${{ inputs.test-args }}
@@ -463,6 +492,9 @@ jobs:
           export RUSTFLAGS="${flags} ${RUSTFLAGS} -Z randomize-layout"
           export RUSTDOCFLAGS="${flags} ${RUSTDOCFLAGS} -Z randomize-layout"
           args=(-Z build-std)
+          if [[ -n "${CAREFUL_TESTS:-}" ]]; then
+            args+=("${CAREFUL_TESTS}")
+          fi
           if [[ -z "${TARGET:-}" ]]; then
             TARGET="--target=$(rustc -vV | grep -E '^host:' | cut -d' ' -f2)"
           fi

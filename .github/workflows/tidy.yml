@@ -58,7 +58,7 @@ on:
         required: false
         type: string
         # NB: Sync with rust-check-external-types.yml
-        default: nightly-2026-06-12
+        default: nightly-2026-12-24
       check-external-types-target:
         required: false
         type: string

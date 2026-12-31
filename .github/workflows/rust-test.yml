@@ -407,7 +407,7 @@ jobs:
         env:
           RUST_TOOLCHAIN: ${{ matrix.rust }}
         if: inputs.no-std || inputs.minimal-versions || inputs.direct-minimal-versions
-      - uses: taiki-e/install-action@b1bff72f9b577aab3eca17ec2d85fb5926c2c457 # v2.90.19
+      - uses: taiki-e/install-action@501bf3595e5fdb7b77ce4ef5d2296dfecfe6602c # v2.91.3
         with:
           tool: |
             rust@${{ matrix.rust }}${{ inputs.component }}${{ (!contains(inputs.component, 'rust-src') && inputs.careful && startsWith(matrix.rust, 'nightly')) && '+rust-src' || '' }}

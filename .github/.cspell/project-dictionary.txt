@@ -5,7 +5,6 @@ asmtest
 binfmt
 BUILDKIT
 buildx
-chromedriver
 cmdline
 cmin
 consolefonts
